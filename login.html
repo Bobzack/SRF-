@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>登入 — 即時配料監控系統</title>
+
+  <!-- Netlify Identity Widget -->
+  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+
+  <style>
+    /* ── 設計系統變數（與 style.css 一致）────────────────── */
+    :root {
+      --navy-900: #0d2137;
+      --navy-700: #163554;
+      --blue-600: #1565c0;
+      --blue-400: #1e88e5;
+      --teal-600: #00838f;
+      --surface : #f4f7fb;
+      --card    : #ffffff;
+      --border  : #dde3ed;
+      --text-1  : #1a202c;
+      --text-2  : #4a5568;
+      --text-3  : #8898a6;
+      --danger  : #c62828;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-lg: 0 8px 32px rgba(13,33,55,.18), 0 2px 8px rgba(13,33,55,.10);
+      --transition: .2s cubic-bezier(.4,0,.2,1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, var(--navy-900) 0%, #1a3a5c 55%, #1565c0 100%);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── 登入卡片 ──────────────────────────────────────────── */
+    .login-card {
+      background: var(--card);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      padding: 48px 44px 40px;
+      width: 100%;
+      max-width: 420px;
+      text-align: center;
+    }
+
+    /* ── Logo 區塊 ─────────────────────────────────────────── */
+    .login-logo {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid var(--border);
+      margin-bottom: 18px;
+    }
+
+    .login-logo-placeholder {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--navy-900), var(--blue-600));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 18px;
+    }
+
+    .login-logo-placeholder svg {
+      width: 36px;
+      height: 36px;
+      fill: #fff;
+    }
+
+    .login-title {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--navy-900);
+      margin-bottom: 4px;
+      letter-spacing: .01em;
+    }
+
+    .login-subtitle {
+      font-size: .85rem;
+      color: var(--text-3);
+      margin-bottom: 32px;
+    }
+
+    /* ── 分隔線 ────────────────────────────────────────────── */
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 20px 0;
+    }
+
+    .divider::before,
+    .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .divider span {
+      font-size: .78rem;
+      color: var(--text-3);
+      white-space: nowrap;
+    }
+
+    /* ── 按鈕 ──────────────────────────────────────────────── */
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding: 12px 20px;
+      border: none;
+      border-radius: var(--radius-md);
+      font-size: .95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background var(--transition), box-shadow var(--transition), transform var(--transition);
+      text-decoration: none;
+    }
+
+    .btn:active { transform: translateY(1px); }
+
+    .btn-primary {
+      background: linear-gradient(90deg, var(--blue-600), var(--blue-400));
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(21,101,192,.30);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(90deg, #0d47a1, var(--blue-600));
+      box-shadow: 0 4px 14px rgba(21,101,192,.40);
+    }
+
+    .btn-google {
+      background: #fff;
+      color: var(--text-1);
+      border: 1.5px solid var(--border);
+      box-shadow: 0 1px 4px rgba(13,33,55,.07);
+    }
+
+    .btn-google:hover {
+      background: var(--surface);
+      border-color: #bfc9d6;
+      box-shadow: 0 2px 8px rgba(13,33,55,.10);
+    }
+
+    /* ── 建立帳號按鈕 ──────────────────────────────────────────── */
+    .btn-signup {
+      background: #fff;
+      color: var(--teal-600);
+      border: 1.5px solid var(--teal-600);
+      box-shadow: 0 1px 4px rgba(0,131,143,.10);
+    }
+
+    .btn-signup:hover {
+      background: #e0f7fa;
+      border-color: #00695c;
+      color: #00695c;
+    }
+
+    /* ── Google Icon ────────────────────────────────────────── */
+    .google-icon {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    /* ── 提示文字 ──────────────────────────────────────────── */
+    .login-note {
+      margin-top: 24px;
+      font-size: .78rem;
+      color: var(--text-3);
+      line-height: 1.6;
+    }
+
+    .login-note a {
+      color: var(--blue-600);
+      text-decoration: none;
+    }
+
+    .login-note a:hover { text-decoration: underline; }
+
+    /* ── 錯誤訊息 ──────────────────────────────────────────── */
+    .login-error {
+      display: none;
+      margin-top: 14px;
+      padding: 10px 14px;
+      background: #fdecea;
+      border: 1px solid #f5c6c2;
+      border-radius: var(--radius-md);
+      color: var(--danger);
+      font-size: .85rem;
+      text-align: left;
+    }
+
+    .login-error.visible { display: block; }
+
+    /* ── 版權 ──────────────────────────────────────────────── */
+    .login-footer {
+      margin-top: 30px;
+      font-size: .73rem;
+      color: rgba(255,255,255,.45);
+      text-align: center;
+    }
+
+    /* ── RWD ───────────────────────────────────────────────── */
+    @media (max-width: 480px) {
+      .login-card {
+        padding: 36px 24px 30px;
+        margin: 16px;
+        max-width: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div>
+    <!-- 登入卡片 -->
+    <div class="login-card">
+
+      <!-- Logo -->
+      <img
+        class="login-logo"
+        src="image/logo.jpg"
+        alt="系統 Logo"
+        onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+      />
+      <div class="login-logo-placeholder" style="display:none;">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z"/>
+        </svg>
+      </div>
+
+      <h1 class="login-title">即時配料監控系統</h1>
+      <p class="login-subtitle">開發預覽版 &mdash; 歡迎開發團隊實驗</p>
+
+      <!-- Email / 密碼登入 -->
+      <button class="btn btn-primary" id="btnEmailLogin" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>
+        </svg>
+        使用 Email 登入
+      </button>
+
+      <!-- 建立帳號 -->
+      <button class="btn btn-signup" id="btnSignup" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+        </svg>
+        第一次使用？建立帳號
+      </button>
+
+      <div class="divider"><span>或</span></div>
+
+      <!-- Google 登入 -->
+      <button class="btn btn-google" id="btnGoogleLogin" type="button">
+        <svg class="google-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+          <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+          <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/>
+          <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+        </svg>
+        使用 Google 帳號登入
+      </button>
+
+      <!-- 錯誤訊息 -->
+      <div class="login-error" id="loginError" role="alert"></div>
+
+      <!-- 說明 -->
+      <p class="login-note">
+        開發預覽版，開發團隊均可自行註冊體驗。<br />
+        朮正式上線後將改為指定帳號制。
+      </p>
+    </div>
+
+    <!-- 版權 -->
+    <p class="login-footer">© 2026 即時配料監控系統 — Powered by Netlify Identity</p>
+  </div>
+
+  <script>
+    /* ── Netlify Identity 初始化 ─────────────────────────── */
+    netlifyIdentity.init();
+
+    /* ── 若已登入，直接跳轉主頁 ────────────────────────────── */
+    netlifyIdentity.on('init', function (user) {
+      if (user) {
+        window.location.replace('/index.html');
+      }
+    });
+
+    /* ── 登入成功後跳轉主頁 ─────────────────────────────────── */
+    netlifyIdentity.on('login', function () {
+      netlifyIdentity.close();
+      window.location.replace('/index.html');
+    });
+
+    /* ── Email 登入按鈕 ─────────────────────────────────────── */
+    document.getElementById('btnEmailLogin').addEventListener('click', function () {
+      clearError();
+      netlifyIdentity.open('login');
+    });
+
+    /* ── 建立帳號按鈕 ───────────────────────────────────────────── */
+    document.getElementById('btnSignup').addEventListener('click', function () {
+      clearError();
+      netlifyIdentity.open('signup');
+    });
+
+    /* ── Google 登入按鈕 ───────────────────────────────────────────── */
+    document.getElementById('btnGoogleLogin').addEventListener('click', function () {
+      clearError();
+      netlifyIdentity.open('login');
+    });
+
+    /* ── 錯誤處理 ───────────────────────────────────────────── */
+    netlifyIdentity.on('error', function (err) {
+      var msg = err && err.message ? err.message : '登入失敗，請稍後再試。';
+      if (msg.toLowerCase().includes('invalid login credentials') || msg.toLowerCase().includes('invalid email or password')) {
+        msg = '帳號或密碼不正確，請重新輸入。';
+      } else if (msg.toLowerCase().includes('email not confirmed')) {
+        msg = '請先至 Email 信笱確認您的帳號後再登入。';
+      }
+      showError(msg);
+    });
+
+    function showError(msg) {
+      var el = document.getElementById('loginError');
+      el.textContent = msg;
+      el.classList.add('visible');
+    }
+
+    function clearError() {
+      var el = document.getElementById('loginError');
+      el.textContent = '';
+      el.classList.remove('visible');
+    }
+  </script>
+</body>
+</html>

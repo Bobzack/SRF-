@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>即時配料監控系統</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- Netlify Identity Widget（必須在所有 script 之前載入）-->
+  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+  <script src="javascript/auth.js"></script>
+  <script>SRFAuth.requireAuth();</script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+  <script src="javascript/AI_allocation.js" defer></script>
+</head>
+<body>
+
+<!-- ===== TOPBAR ===== -->
+<header id="topbar">
+  <img id="logo" src="image/logo.jpg" alt="Logo" />
+  <span class="logo-sep"></span>
+  <span class="site-title">即時配料監控系統</span>
+  <span class="live-dot">即時監控</span>
+  <nav>
+    <a href="#section-input">進料輸入</a>
+    <a href="#section-result">配料結果</a>
+    <a href="#section-shipment">出貨統計</a>
+    <button class="nav-btn-history" id="btnOpenHistory" type="button">歷史紀錄</button>
+    <span class="nav-user-email" id="userEmail" title="目前登入帳號"></span>
+    <button class="nav-btn-logout" id="btnLogout" type="button" onclick="SRFAuth.logout()">登出</button>
+  </nav>
+</header>
+
+<!-- ===== PAGE BODY ===== -->
+<div class="page-body">
+
+  <!-- ====== TOAST 通知 ====== -->
+  <div id="toast" class="toast" role="alert" aria-live="polite"></div>
+
+  <!-- ====== SECTION 1：進料資料輸入 ====== -->
+  <div class="section-wrap" id="section-input">
+    <span class="section-label">進料資料輸入</span>
+    <div class="card">
+      <div class="card-title">各來源當日原料特性</div>
+      <div class="input-table-wrapper">
+        <table class="input-table" id="inputTable">
+          <thead>
+            <tr>
+              <th>來源</th>
+              <th>可用重量 (t)</th>
+              <th>熱值 (kcal/kg)</th>
+              <th>水分 (%)</th>
+              <th>氫 (%)</th>
+              <th>汞 (mg/kg)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-src="1">
+              <td class="src-label src-1">來源一</td>
+              <td><input type="number" class="inp" id="s1_weight"   value="128"  min="0.1" step="0.1" /></td>
+              <td><input type="number" class="inp" id="s1_ncv"      value="4500" min="1"   step="10"  /></td>
+              <td><input type="number" class="inp" id="s1_moisture" value="15"   min="0"   max="100"  step="0.1" /></td>
+              <td><input type="number" class="inp" id="s1_hydrogen" value="6.2"  min="0"   max="100"  step="0.01"/></td>
+              <td><input type="number" class="inp" id="s1_mercury"  value="0.09" min="0"   step="0.001"/></td>
+            </tr>
+            <tr data-src="2">
+              <td class="src-label src-2">來源二</td>
+              <td><input type="number" class="inp" id="s2_weight"   value="100"  min="0.1" step="0.1" /></td>
+              <td><input type="number" class="inp" id="s2_ncv"      value="3800" min="1"   step="10"  /></td>
+              <td><input type="number" class="inp" id="s2_moisture" value="22"   min="0"   max="100"  step="0.1" /></td>
+              <td><input type="number" class="inp" id="s2_hydrogen" value="5.5"  min="0"   max="100"  step="0.01"/></td>
+              <td><input type="number" class="inp" id="s2_mercury"  value="0.15" min="0"   step="0.001"/></td>
+            </tr>
+            <tr data-src="3">
+              <td class="src-label src-3">來源三</td>
+              <td><input type="number" class="inp" id="s3_weight"   value="57"   min="0.1" step="0.1" /></td>
+              <td><input type="number" class="inp" id="s3_ncv"      value="5100" min="1"   step="10"  /></td>
+              <td><input type="number" class="inp" id="s3_moisture" value="10"   min="0"   max="100"  step="0.1" /></td>
+              <td><input type="number" class="inp" id="s3_hydrogen" value="7.0"  min="0"   max="100"  step="0.01"/></td>
+              <td><input type="number" class="inp" id="s3_mercury"  value="0.05" min="0"   step="0.001"/></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 品質約束設定（可折疊） -->
+      <details class="limits-details">
+        <summary>品質約束閾值設定（選填）</summary>
+        <div class="limits-grid">
+          <label>熱值下限 (kcal/kg)<input type="number" class="inp lim-inp" id="lim_ncv_min"       value="3500" min="0" step="100"/></label>
+          <label>水分上限 (%)<input type="number" class="inp lim-inp" id="lim_moisture_max"  value="20"   min="0" max="100" step="1"/></label>
+          <label>氫下限 (%)<input type="number" class="inp lim-inp" id="lim_hydrogen_min"  value="5"    min="0" max="100" step="0.1"/></label>
+          <label>汞上限 (mg/kg)<input type="number" class="inp lim-inp" id="lim_mercury_max"  value="0.20" min="0" step="0.01"/></label>
+        </div>
+      </details>
+
+      <div class="input-actions">
+        <button class="btn-primary" id="btnOptimize" type="button">
+          <span class="btn-icon">⚡</span> 執行 AI 優化
+        </button>
+        <span class="spinner hidden" id="spinner"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== SECTION 2：配料結果 ====== -->
+  <div class="two-col" id="section-result">
+
+    <!-- LEFT: 當日配料 -->
+    <div class="section-wrap">
+      <span class="section-label">當日配料</span>
+      <div class="card">
+        <div class="card-title">當日配料比例</div>
+        <div class="bar-chart-container">
+          <canvas id="chartLeft"></canvas>
+        </div>
+        <div class="srf-box">
+          <span class="srf-label">原始配料 SRF 數值</span>
+          <span class="srf-value" id="srfLeft">4,250</span>
+          <span class="srf-unit">kcal/kg</span>
+        </div>
+      </div>
+
+      <!-- 原始配料品質預測 -->
+      <div class="section-wrap" style="margin-top:20px">
+        <span class="section-label">原始配料品質預測</span>
+        <div class="card">
+          <div class="card-title">品質預測指標</div>
+          <table class="quality-table" id="origTable">
+            <thead>
+              <tr>
+                <th>指標</th>
+                <th>預測值</th>
+                <th>單位</th>
+                <th>狀態</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>熱值 (Net Calorific Value)</td>
+                <td id="origHeat">4,250</td>
+                <td>kcal/kg</td>
+                <td><span class="badge good">達標</span></td>
+              </tr>
+              <tr>
+                <td>水分 (Moisture)</td>
+                <td id="origMoisture">18.5</td>
+                <td>%</td>
+                <td><span class="badge warn">偏高</span></td>
+              </tr>
+              <tr>
+                <td>氫 (Hydrogen)</td>
+                <td id="origHydrogen">5.8</td>
+                <td>%</td>
+                <td><span class="badge good">達標</span></td>
+              </tr>
+              <tr>
+                <td>汞 (Mercury)</td>
+                <td id="origMercury">0.12</td>
+                <td>mg/kg</td>
+                <td><span class="badge good">達標</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: AI 調整配料 -->
+    <div class="section-wrap">
+      <span class="section-label">AIs 調配配料 &nbsp;<span class="ai-badge">AI</span></span>
+      <div class="card">
+        <div class="card-title">AI 模型調配後配料比例 <span class="ai-badge">AI</span></div>
+        <div class="bar-chart-container">
+          <canvas id="chartRight"></canvas>
+        </div>
+        <div class="srf-box ai-srf">
+          <span class="srf-label">AI 調整後 SRF 數值</span>
+          <span class="srf-value" id="srfRight">4,680</span>
+          <span class="srf-unit">kcal/kg</span>
+        </div>
+      </div>
+
+      <!-- AI 配料品質預測 -->
+      <div class="section-wrap" style="margin-top:20px">
+        <span class="section-label">AI 調整配料品質預測 &nbsp;<span class="ai-badge">AI</span></span>
+        <div class="card">
+          <div class="card-title">品質預測指標 <span class="ai-badge">AI</span></div>
+          <table class="quality-table" id="aiTable">
+            <thead>
+              <tr>
+                <th>指標</th>
+                <th>預測值</th>
+                <th>單位</th>
+                <th>狀態</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>熱值 (Net Calorific Value)</td>
+                <td id="aiHeat">4,680</td>
+                <td>kcal/kg</td>
+                <td><span class="badge good">達標</span></td>
+              </tr>
+              <tr>
+                <td>水分 (Moisture)</td>
+                <td id="aiMoisture">14.2</td>
+                <td>%</td>
+                <td><span class="badge good">達標</span></td>
+              </tr>
+              <tr>
+                <td>氫 (Hydrogen)</td>
+                <td id="aiHydrogen">6.1</td>
+                <td>%</td>
+                <td><span class="badge good">達標</span></td>
+              </tr>
+              <tr>
+                <td>汞 (Mercury)</td>
+                <td id="aiMercury">0.08</td>
+                <td>mg/kg</td>
+                <td><span class="badge good">達標</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== AI 優化說明 + 確認儲存 ====== -->
+  <div class="section-wrap" id="section-ai-explain" style="display:none">
+    <span class="section-label">AI 優化說明 &nbsp;<span class="ai-badge">AI</span></span>
+    <div class="card ai-explain-card">
+      <div class="card-title">優化效益分析 <span class="ai-badge">AI</span></div>
+
+      <!-- 差異指示器 -->
+      <div class="delta-row" id="deltaRow">
+        <div class="delta-item">
+          <span class="delta-label">熱值 (NCV)</span>
+          <span class="delta-value" id="deltaNcv">—</span>
+          <span class="delta-unit">kcal/kg</span>
+        </div>
+        <div class="delta-item">
+          <span class="delta-label">水分</span>
+          <span class="delta-value" id="deltaMoisture">—</span>
+          <span class="delta-unit">%</span>
+        </div>
+        <div class="delta-item">
+          <span class="delta-label">氫</span>
+          <span class="delta-value" id="deltaHydrogen">—</span>
+          <span class="delta-unit">%</span>
+        </div>
+        <div class="delta-item">
+          <span class="delta-label">汞</span>
+          <span class="delta-value" id="deltaMercury">—</span>
+          <span class="delta-unit">mg/kg</span>
+        </div>
+      </div>
+
+      <hr class="section-divider" />
+
+      <!-- AI 文字說明 -->
+      <p class="ai-explain-text" id="aiExplanationText"></p>
+
+      <!-- 警告訊息 -->
+      <div class="ai-warnings hidden" id="aiWarnings"></div>
+
+      <!-- 確認儲存 -->
+      <div class="confirm-actions">
+        <button class="btn-confirm" id="btnConfirm" type="button">
+          ✅ 確認並儲存本日方案
+        </button>
+        <span class="confirm-hint">儲存後可在歷史紀錄查詢</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== SHIPMENT STATS ====== -->
+  <div class="section-wrap" id="section-shipment">
+    <span class="section-label">SRF 出貨統計</span>
+    <div class="card">
+      <div class="stat-row">
+        <div class="stat-card daily">
+          <span class="stat-label">當日 SRF 出貨量</span>
+          <span class="stat-value" id="dailyShipment">128</span>
+          <span class="stat-unit">公噸 (t)</span>
+        </div>
+        <div class="stat-card monthly">
+          <span class="stat-label">當月 SRF 出貨量</span>
+          <span class="stat-value" id="monthlyShipment">2,847</span>
+          <span class="stat-unit">公噸 (t)</span>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div>
+          <div class="chart-area-title">當日 SRF 出貨量趨勢（逐時）</div>
+          <div class="chart-container">
+            <canvas id="chartDaily"></canvas>
+          </div>
+        </div>
+        <div>
+          <div class="chart-area-title ai-title">當月 SRF 出貨量趨勢（逐日）</div>
+          <div class="chart-container">
+            <canvas id="chartMonthly"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end .page-body -->
+
+<script>
+  /* ============================================================
+     全域設定 — 使用 chartjs-plugin-datalabels
+  ============================================================ */
+  Chart.register(ChartDataLabels);
+
+  /* ============================================================
+     橫向長條圖（配料比例）
+  ============================================================ */
+  const srcLabels = ['來源一', '來源二', '來源三'];
+  const barColors = ['#1e88e5', '#ff9800', '#26a69a'];
+
+  function makeHBar(id, data, weights) {
+    const ctx = document.getElementById(id).getContext('2d');
+    return new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: srcLabels,
+        datasets: [{
+          data: data,
+          backgroundColor: barColors,
+          borderRadius: 6,
+          borderSkipped: false,
+          barThickness: 28
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { right: 52 } },
+        scales: {
+          x: {
+            display: false,
+            max: 115,
+            grid: { display: false }
+          },
+          y: {
+            grid: { display: false },
+            border: { display: false },
+            ticks: {
+              font: { size: 17, weight: '600' },
+              color: '#163554'
+            }
+          }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: { label: c => ` ${c.label}：${weights[c.dataIndex]} t` }
+          },
+          datalabels: {
+            anchor: 'end',
+            align: 'end',
+            formatter: v => v + '%',
+            font: { size: 17, weight: '700' },
+            color: '#163554',
+            clip: false
+          }
+        }
+      }
+    });
+  }
+
+  makeHBar('chartLeft',  [45, 35, 20], [57.6, 44.8, 25.6]);
+  makeHBar('chartRight', [38, 42, 20], [48.6, 53.8, 25.6]);
+
+  /* ============================================================
+     折線圖通用設定（不套用 datalabels）
+  ============================================================ */
+  const lineDefaults = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      datalabels: { display: false }   // 折線圖關閉標籤
+    }
+  };
+
+  // --- 當日逐時 ---
+  const hours = Array.from({length: 24}, (_, i) => `${String(i).padStart(2,'0')}:00`);
+  const dailyValues = [0,0,0,5,12,18,24,31,28,35,40,38,42,45,43,48,50,47,52,55,49,40,30,15];
+
+  new Chart(document.getElementById('chartDaily'), {
+    type: 'line',
+    data: {
+      labels: hours,
+      datasets: [{
+        label: 'SRF 出貨量 (t)',
+        data: dailyValues,
+        borderColor: '#1565c0',
+        backgroundColor: 'rgba(21,101,192,.08)',
+        fill: true,
+        tension: 0.42,
+        pointRadius: 3,
+        pointHoverRadius: 5,
+        pointBackgroundColor: '#1565c0',
+        borderWidth: 2
+      }]
+    },
+    options: {
+      ...lineDefaults,
+      scales: {
+        x: {
+          title: { display: true, text: '時間', color: '#4a5568', font: { size: 16 } },
+          ticks: { maxRotation: 45, color: '#8898a6', font: { size: 15 } },
+          grid: { color: '#edf1f7' }
+        },
+        y: {
+          title: { display: true, text: 'SRF 出貨量 (t)', color: '#4a5568', font: { size: 16 } },
+          beginAtZero: true,
+          grid: { color: '#edf1f7' },
+          ticks: { color: '#8898a6', font: { size: 15 } }
+        }
+      }
+    }
+  });
+
+  // --- 當月逐日 ---
+  const today = new Date();
+  const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  const dayLabels = Array.from({length: daysInMonth}, (_, i) => `${i + 1}日`);
+  const monthlyValues = dayLabels.map((_, i) => {
+    if (i > today.getDate() - 1) return null;
+    return Math.floor(80 + Math.random() * 80);
+  });
+  monthlyValues[today.getDate() - 1] = 128;
+
+  new Chart(document.getElementById('chartMonthly'), {
+    type: 'line',
+    data: {
+      labels: dayLabels,
+      datasets: [{
+        label: 'SRF 出貨量 (t)',
+        data: monthlyValues,
+        borderColor: '#00838f',
+        backgroundColor: 'rgba(0,131,143,.08)',
+        fill: true,
+        tension: 0.42,
+        pointRadius: 3,
+        pointHoverRadius: 5,
+        pointBackgroundColor: '#00838f',
+        borderWidth: 2,
+        spanGaps: false
+      }]
+    },
+    options: {
+      ...lineDefaults,
+      scales: {
+        x: {
+          title: { display: true, text: '日期', color: '#4a5568', font: { size: 16 } },
+          ticks: { maxRotation: 45, color: '#8898a6', font: { size: 15 } },
+          grid: { color: '#edf1f7' }
+        },
+        y: {
+          title: { display: true, text: 'SRF 出貨量 (t)', color: '#4a5568', font: { size: 16 } },
+          beginAtZero: true,
+          grid: { color: '#edf1f7' },
+          ticks: { color: '#8898a6', font: { size: 15 } }
+        }
+      }
+    }
+  });
+</script>
+
+<!-- ====== 歷史紀錄 MODAL ====== -->
+<div class="modal-overlay hidden" id="historyModal" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span id="historyModalTitle" class="modal-title">配料歷史紀錄</span>
+      <button class="modal-close" id="btnCloseHistory" type="button" aria-label="關閉">✕</button>
+    </div>
+
+    <!-- 篩選列 -->
+    <div class="history-filter">
+      <label>起始日期
+        <input type="date" id="histDateFrom" class="inp" />
+      </label>
+      <label>結束日期
+        <input type="date" id="histDateTo" class="inp" />
+      </label>
+      <button class="btn-primary btn-sm" id="btnHistSearch" type="button">查詢</button>
+      <span class="spinner hidden" id="histSpinner"></span>
+    </div>
+
+    <!-- 表格 -->
+    <div class="history-table-wrap">
+      <table class="history-table" id="historyTable">
+        <thead>
+          <tr>
+            <th>日期</th>
+            <th>來源一<br/>比例(%)</th>
+            <th>來源二<br/>比例(%)</th>
+            <th>來源三<br/>比例(%)</th>
+            <th>原始 NCV<br/>(kcal/kg)</th>
+            <th>AI NCV<br/>(kcal/kg)</th>
+            <th>NCV 改善</th>
+            <th>水分改善</th>
+            <th>AI 說明</th>
+          </tr>
+        </thead>
+        <tbody id="historyTbody">
+          <tr class="hist-empty"><td colspan="9">尚無資料，請先執行 AI 優化並確認儲存。</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
